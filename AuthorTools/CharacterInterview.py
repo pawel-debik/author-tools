@@ -1,13 +1,13 @@
 import sublime
 import sublime_plugin
 
+import base64
 import html
 import json
 import os
 import re
 import threading
 import urllib.error
-import urllib.parse
 import urllib.request
 
 from .ProseAnalysis import get_api_key
@@ -499,9 +499,26 @@ def portrait_html(portrait):
     if not portrait or not os.path.isfile(portrait):
         return ""
 
+    mime_type = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".gif": "image/gif"
+    }.get(os.path.splitext(portrait)[1].lower())
+
+    if mime_type is None:
+        return ""
+
+    try:
+        with open(portrait, "rb") as image:
+            encoded = base64.b64encode(image.read()).decode("ascii")
+    except OSError as exc:
+        print("Author Tools: could not read portrait {}: {}".format(portrait, exc))
+        return ""
+
     size = int(get_settings().get("character_portrait_size", 96))
-    # file:///C:/... on Windows, file:///Users/... elsewhere.
-    url = "file:///" + urllib.parse.quote(portrait.replace("\\", "/").lstrip("/"), safe="/:")
+    # Embed local images: minihtml may fail to load their file URLs on Windows.
+    url = "data:{};base64,{}".format(mime_type, encoded)
 
     return '<div class="portrait"><img src="{}" width="{}" height="{}"></div>'.format(
         html.escape(url, quote=True), size, size
