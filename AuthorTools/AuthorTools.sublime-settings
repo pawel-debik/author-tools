@@ -311,15 +311,6 @@
     // hidden.
     "story_folder": "",
 
-    // The questions offered after choosing a character. The list always ends
-    // with "Type your own question…".
-    "character_questions": [
-        "Would you really do this?",
-        "How does this make you feel?",
-        "What are you not saying here?",
-        "What would you do instead?"
-    ],
-
     // Where answers appear: "popup" (beside the selection, closes with Escape
     // or when the caret moves) and/or "tab" (an "Interview" tab beside the
     // manuscript that keeps the whole conversation).
@@ -332,9 +323,15 @@
     // back to the default portrait, and without one no portrait is shown.
     "character_portrait_size": 96,
 
-    // Any OpenRouter chat model. Uses the same api_key as above.
+    // Any OpenRouter chat models. Uses the same api_key as above. Each
+    // character is offered once per model ("Mara Voss - Haiku 5.5"); follow-up
+    // questions go to the model the conversation started with.
     "character_endpoint": "https://openrouter.ai/api/v1/chat/completions",
-    "character_model": "deepseek/deepseek-v4.1-flash",
+    "character_models": [
+        {"label": "Deepseek 4.1-flash", "model": "deepseek/deepseek-v4.1-flash"},
+        {"label": "glm-5.3-flash", "model": "z-ai/glm-5.3-flash"},
+        {"label": "Haiku 5.5", "model": "anthropic/claude-haiku-5.5"}
+    ],
 
     // Higher is livelier, lower more predictable. null uses the model's default.
     "character_temperature": 0.8,

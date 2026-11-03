@@ -17,8 +17,9 @@ from .ProseAnalysis import get_api_key
 # CHARACTER INTERVIEWS
 # ------------------------------------------------------------------------------
 #
-# Select a passage, run "Author Tools: Ask Character…", pick a character and a
-# question, and the character answers in their own voice:
+# Select a passage, run "Author Tools: Ask Character…", pick a character and
+# the model that plays them, type a question, and the character answers in
+# their own voice:
 #
 #     Author Tools: Ask Character…         a new question about the selection
 #     Author Tools: Ask Follow-up…         carry on the last conversation
@@ -47,7 +48,10 @@ from .ProseAnalysis import get_api_key
 SETTINGS_FILE = "AuthorTools.sublime-settings"
 
 DEFAULT_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+# Each character is offered once per model ("character_models").
+DEFAULT_MODELS = [
+    {"label": "Deepseek 4.1-flash", "model": "deepseek/deepseek-v4.1-flash"}
+]
 
 MARKDOWN_SYNTAX = "Packages/Markdown/Markdown.sublime-syntax"
 
@@ -79,15 +83,6 @@ as exactly one of these words: {moods}. Write it like this, on its own line:
 
 [mood: {example}]"""
 
-OWN_QUESTION = "Type your own question…"
-
-DEFAULT_QUESTIONS = [
-    "Would you really do this?",
-    "How does this make you feel?",
-    "What are you not saying here?",
-    "What would you do instead?"
-]
-
 # {name} is replaced with the character's name.
 DEFAULT_INSTRUCTIONS = """\
 You are {name}. Stay in character completely.
@@ -117,6 +112,7 @@ FRONT_MATTER_RE = re.compile(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|\Z)", re.S)
 #
 # INTERVIEWS[window.id()] = {
 #     "character": {"name": ..., ...},
+#     "model": {"label": ..., "model": ...},
 #     "messages": [system, user, assistant, user, ...],
 #     "busy": False,
 # }
@@ -338,13 +334,30 @@ def build_first_question(passage, question):
     )
 
 
-def read_request_config():
+def chat_models():
+    """
+    The models a character can be asked through: [{"label", "model"}, ...].
+    Entries without a model are skipped; a missing label shows the model.
+    """
+    models = []
+
+    for entry in get_settings().get("character_models") or DEFAULT_MODELS:
+        if isinstance(entry, dict) and entry.get("model"):
+            models.append({
+                "label": entry.get("label") or entry["model"],
+                "model": entry["model"]
+            })
+
+    return models or DEFAULT_MODELS
+
+
+def read_request_config(model):
     settings = get_settings()
 
     return {
         "api_key": get_api_key(),
         "endpoint": settings.get("character_endpoint", DEFAULT_ENDPOINT),
-        "model": settings.get("character_model", DEFAULT_MODEL),
+        "model": model,
         "temperature": settings.get("character_temperature", 0.8),
         "timeout_seconds": float(settings.get("character_timeout_seconds", 90))
     }
@@ -431,7 +444,7 @@ def send(window, view, question_text, passage=None):
     interview["busy"] = True
     name = interview["character"]["name"]
     messages = list(interview["messages"])
-    config = read_request_config()
+    config = read_request_config(interview["model"]["model"])
     point = view.sel()[-1].end() if len(view.sel()) else 0
 
     view.set_status(STATUS_KEY, "{} is thinking…".format(name))
@@ -467,7 +480,10 @@ def send(window, view, question_text, passage=None):
         interview["messages"].append({"role": "assistant", "content": reply})
         text, mood = split_mood(reply)
         portrait = portrait_for(interview["character"], mood)
-        show_reply(window, view, point, name, question_text, text, passage, portrait)
+        show_reply(
+            window, view, point, name, interview["model"]["label"],
+            question_text, text, passage, portrait
+        )
 
     threading.Thread(target=worker, daemon=True).start()
 
@@ -485,11 +501,11 @@ def display_modes():
     return modes
 
 
-def show_reply(window, view, point, name, question, reply, passage, portrait):
+def show_reply(window, view, point, name, model_label, question, reply, passage, portrait):
     modes = display_modes()
 
     if "tab" in modes:
-        append_to_interview(window, view, name, question, reply, passage)
+        append_to_interview(window, view, name, model_label, question, reply, passage)
 
     if "popup" in modes and view.is_valid():
         show_popup(view, point, name, question, reply, portrait)
@@ -589,7 +605,7 @@ def quote(text, limit=600):
     return "\n".join("> " + line if line.strip() else ">" for line in text.splitlines())
 
 
-def append_to_interview(window, source_view, name, question, reply, passage):
+def append_to_interview(window, source_view, name, model_label, question, reply, passage):
     view = find_interview_view(window) or create_interview_view(window, source_view)
 
     parts = []
@@ -598,7 +614,8 @@ def append_to_interview(window, source_view, name, question, reply, passage):
         if view.size():
             parts.append("\n---\n\n")
 
-        parts.append("# {}\n\n{}\n\n".format(name, quote(passage)))
+        # The model too, so answers from different models can be told apart.
+        parts.append("# {} ({})\n\n{}\n\n".format(name, model_label, quote(passage)))
 
     parts.append("**You:** {}\n\n**{}:** {}\n\n".format(question, name, reply))
 
@@ -633,7 +650,7 @@ def is_busy(window):
 
 class AuthorToolsAskCharacterCommand(sublime_plugin.TextCommand):
     """
-    Pick a character, then a question about the selected text.
+    Pick a character and model, then type a question about the selected text.
     """
 
     def is_visible(self):
@@ -707,52 +724,42 @@ class AuthorToolsAskCharacterCommand(sublime_plugin.TextCommand):
         order = sorted(range(len(characters)), key=lambda i: not mentioned[i])
         characters = [characters[i] for i in order]
 
-        items = [
-            sublime.QuickPanelItem(
-                characters[i]["name"],
-                annotation="in selection" if mentioned[order[i]] else ""
-            )
-            for i in range(len(characters))
+        # Every character once per model, in the order of the models setting.
+        choices = [
+            (i, model) for i in range(len(characters)) for model in chat_models()
         ]
 
-        def on_character(index):
-            if index >= 0:
-                self.choose_question(characters[index], passage)
-
-        window.show_quick_panel(items, on_character, placeholder="Ask which character?")
-
-    def choose_question(self, character, passage):
-        window = self.view.window()
-        questions = get_settings().get("character_questions", DEFAULT_QUESTIONS)
-        items = list(questions) + [OWN_QUESTION]
-
-        def on_question(index):
-            if index < 0:
-                return
-
-            if index < len(questions):
-                self.ask(character, passage, questions[index])
-                return
-
-            window.show_input_panel(
-                "Ask {}:".format(character["name"]),
-                "",
-                lambda text: text.strip() and self.ask(character, passage, text.strip()),
-                None,
-                None
+        items = [
+            sublime.QuickPanelItem(
+                "{} - {}".format(characters[i]["name"], model["label"]),
+                annotation="in selection" if mentioned[order[i]] else ""
             )
+            for i, model in choices
+        ]
 
-        # Shown after the first panel has closed.
+        def on_choice(index):
+            if index >= 0:
+                i, model = choices[index]
+                self.choose_question(characters[i], model, passage)
+
+        window.show_quick_panel(items, on_choice, placeholder="Ask which character?")
+
+    def choose_question(self, character, model, passage):
+        window = self.view.window()
+
+        def on_done(text):
+            if text.strip():
+                self.ask(character, model, passage, text.strip())
+
+        # Shown after the quick panel has closed.
         sublime.set_timeout(
-            lambda: window.show_quick_panel(
-                items,
-                on_question,
-                placeholder="Ask {}…".format(character["name"])
+            lambda: window.show_input_panel(
+                "Ask {}:".format(character["name"]), "", on_done, None, None
             ),
             0
         )
 
-    def ask(self, character, passage, question):
+    def ask(self, character, model, passage, question):
         view = self.view
         window = view.window()
 
@@ -770,6 +777,7 @@ class AuthorToolsAskCharacterCommand(sublime_plugin.TextCommand):
 
         INTERVIEWS[window.id()] = {
             "character": character,
+            "model": model,
             "messages": [
                 {"role": "system", "content": build_system_prompt(character, story_so_far)},
                 {"role": "user", "content": build_first_question(passage, question)}

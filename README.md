@@ -196,10 +196,10 @@ you to where you were.
 Ask your characters what they think of a passage, in their own voice.
 
 1. Select the passage.
-2. Run "Author Tools: Ask Character…" and pick a character (those named in
+2. Run "Author Tools: Ask Character…" and pick a character and the model
+   that plays them, such as "Mara Voss - Haiku 5.5" (characters named in
    the selection come first).
-3. Pick a question ("Would you really do this?", "How does this make you
-   feel?", …) or type your own.
+3. Type your question.
 
 The answer appears in a popup beside the selection and in an "Interview"
 tab beside the manuscript, which keeps the whole conversation. "Author
@@ -298,8 +298,10 @@ default).
 What has happened, who is where, and what's at stake right now.
 ```
 
-Answers come from `character_model` (DeepSeek V4.1 Flash by default) through
-OpenRouter's chat endpoint, with the same API key. This works even when the
+Answers come from the models in `character_models` (DeepSeek V4.1 Flash,
+GLM 5.3 Flash and Claude Haiku 5.5 by default) through OpenRouter's chat
+endpoint, with the same API key. Follow-ups stay with the model the
+conversation started with, and the Interview tab names it in each heading. This works even when the
 analysis is disabled.
 
 ## Scene structure
