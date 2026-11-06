@@ -260,6 +260,47 @@
 
 
     // -------------------------------------------------------------------------
+    // HIGHLIGHT MARKERS
+    // -------------------------------------------------------------------------
+
+    // Type markers with a colour in the manuscript to colour part of it:
+    //
+    //     > > > red Everything from here to the end of the paragraph.
+    //
+    //     Only > > > blue this part < < < is coloured.
+    //
+    // A closing marker after an opening one colours everything in between,
+    // even across paragraphs. Without one, the colour stops at the next blank
+    // line. An opening marker without a colour does nothing. Spaces in the
+    // markers are optional, so ">>>red" works too. The markers are part of
+    // your text: Jev sees them as well.
+    "highlight_markers": true,
+    "highlight_open": "> > >",
+    "highlight_close": "< < <",
+
+    // The colour words, and the background each gives (see "mark_scopes"
+    // above). Besides the colours there are four for revising: edit (red),
+    // note (yellow), reuse (blue) and keep (green). Sublime can't change the
+    // text colour itself. Add your own words, e.g. "todo": "region.yellowish";
+    // replacing the list removes the other words.
+    "highlight_colours": {
+        "red": "region.redish",
+        "orange": "region.orangish",
+        "yellow": "region.yellowish",
+        "green": "region.greenish",
+        "cyan": "region.cyanish",
+        "blue": "region.bluish",
+        "purple": "region.purplish",
+        "pink": "region.pinkish",
+
+        "edit": "region.redish",
+        "note": "region.yellowish",
+        "reuse": "region.bluish",
+        "keep": "region.greenish"
+    },
+
+
+    // -------------------------------------------------------------------------
     // WORD REPORTS
     // -------------------------------------------------------------------------
     //

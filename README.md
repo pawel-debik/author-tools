@@ -191,6 +191,26 @@ occurrences; moving through that list scrolls to each one. "Select all"
 selects every occurrence. Escape goes back, and from the word list returns
 you to where you were.
 
+## Highlight markers
+
+Type a marker with a colour to give part of the manuscript a coloured
+background:
+
+```
+> > > red Everything from here to the end of the paragraph is red,
+including the lines below, up to the next blank line.
+
+Only > > > blue this part < < < is blue.
+```
+
+The colours are red, orange, yellow, green, cyan, blue, purple and pink.
+For revising there are also `edit` (red), `note` (yellow), `reuse` (blue)
+and `keep` (green). A
+marker without a colour does nothing. A closing marker after an opening one
+colours everything in between, even across paragraphs. Spaces are optional
+(`>>>green` works too). The markers, the colour words and an on/off switch
+are under "HIGHLIGHT MARKERS" in the settings.
+
 ## Character interviews
 
 Ask your characters what they think of a passage, in their own voice.
