@@ -581,17 +581,17 @@ def build_request_payload(paragraph, model):
 # MOOD_KEY (an option name) when mood is on.
 # ------------------------------------------------------------------------------
 
-def fetch_openrouter(paragraph, config):
+def post_decisions(payload, config):
     """
-    Send one paragraph to OpenRouter (Jev, or another Decisions model) using only the standard library.
+    POST a Decisions request to OpenRouter using only the standard library.
+    Returns (parsed JSON, raw response text); raises RuntimeError with a
+    readable message when anything goes wrong.
     """
     if not config["api_key"]:
         raise RuntimeError(
             "No OpenRouter API key configured. Set api_key in your User "
             "AuthorTools.sublime-settings."
         )
-
-    payload = build_request_payload(paragraph, config["model"])
 
     request = urllib.request.Request(
         config["endpoint"],
@@ -634,6 +634,17 @@ def fetch_openrouter(paragraph, config):
         raise RuntimeError(
             "OpenRouter returned invalid JSON: {}".format(raw_response[:500])
         )
+
+    return data, raw_response
+
+
+def fetch_openrouter(paragraph, config):
+    """
+    Send one paragraph to OpenRouter (Jev, or another Decisions model).
+    """
+    data, raw_response = post_decisions(
+        build_request_payload(paragraph, config["model"]), config
+    )
 
     # --------------------------------------------------------------------------
     # EXPECTED RESPONSE (verified against typesafe/jev-1.13, September 2026,
@@ -1003,9 +1014,16 @@ PACKAGE_NAME = __package__ or "AuthorTools"
 # hidden, and the scene structure takes the gutter and the text.
 STRUCTURE_MODE = "structure"
 
+# The two sentence modes, drawn by SentenceShapes.py: each sentence is
+# coloured by its length (counted here) or by its shape (asked of Jev). Like
+# the scene structure, they take the place of Jev's paragraph marks.
+LENGTH_MODE = "length"
+SHAPES_MODE = "shapes"
+SENTENCE_MODES = (LENGTH_MODE, SHAPES_MODE)
+
 COLOUR_MODES = (
     "senses", "mood", "tension", "showing", "thisness", "telescoping",
-    STRUCTURE_MODE
+    LENGTH_MODE, SHAPES_MODE, STRUCTURE_MODE
 )
 
 COLOUR_MODE_NAMES = {
@@ -1015,6 +1033,8 @@ COLOUR_MODE_NAMES = {
     "showing": "Showing vs telling",
     "thisness": "Thisness",
     "telescoping": "Telescoping",
+    "length": "Sentence length",
+    "shapes": "Sentence shapes",
     "structure": "Scene structure"
 }
 
@@ -1026,6 +1046,8 @@ COLOUR_MODE_SHORT_NAMES = {
     "showing": "Showing",
     "thisness": "Thisness",
     "telescoping": "Telescoping",
+    "length": "Length",
+    "shapes": "Shapes",
     "structure": "Structure"
 }
 
@@ -1157,7 +1179,8 @@ def mark_scope(scores, mode, settings):
     """
     The colour for a paragraph in this mode, or None for no mark.
     """
-    if mode == STRUCTURE_MODE:
+    # These modes colour sentences, not paragraphs.
+    if mode == STRUCTURE_MODE or mode in SENTENCE_MODES:
         return None
 
     if mode == "senses":
@@ -1194,6 +1217,11 @@ def colour_legend(mode):
         # Imported here: StoryStructure imports this module.
         from .StoryStructure import structure_legend
         return structure_legend()
+
+    if mode in SENTENCE_MODES:
+        # Imported here too: SentenceShapes imports this module.
+        from .SentenceShapes import sentence_legend
+        return sentence_legend(mode)
 
     if mode == "senses":
         scopes = sense_scopes(settings)
@@ -1385,7 +1413,11 @@ def colour_status(settings):
     mode = colour_mode()
     text = "Colours: " + COLOUR_MODE_SHORT_NAMES[mode]
 
-    if settings.get("paragraph_tint", False) and mode != STRUCTURE_MODE:
+    if (
+        settings.get("paragraph_tint", False)
+        and mode != STRUCTURE_MODE
+        and mode not in SENTENCE_MODES
+    ):
         text += " + tint"
 
     return text + separator()
@@ -2492,6 +2524,9 @@ def forget_all_scores():
             write_sidecar(file_name)
             deleted += 1
 
+    from .SentenceShapes import forget_sentence_shapes
+    deleted += forget_sentence_shapes()
+
     return deleted
 
 
@@ -2660,6 +2695,13 @@ class AuthorToolsAnalyseCurrentParagraphCommand(sublime_plugin.TextCommand):
 
         if not plugin_enabled():
             sublime.status_message("Author Tools analysis is disabled")
+            return
+
+        # In the sentence shapes mode, scanning means asking Jev about the
+        # sentences instead.
+        if colour_mode() == SHAPES_MODE:
+            from .SentenceShapes import scan_sentence_shapes
+            scan_sentence_shapes(view)
             return
 
         if any(not selection.empty() for selection in view.sel()):

@@ -41,8 +41,10 @@ usual Sublime meaning.
   the `moods` setting. Turn off with `show_mood`.
 - "Author Tools: Colour Marks By…" switches what the mark colours (and the
   minimap tint) show: dominant sense, mood, tension, showing, thisness,
-  telescoping, or the [scene structure](#scene-structure) instead of these
-  marks. Nothing is re-analysed; the status bar shows the colour key,
+  telescoping, the [sentence length or shapes](#sentence-length-and-shapes)
+  of every sentence, or the [scene structure](#scene-structure), which
+  replace these marks. Nothing is re-analysed (sentence shapes ask Jev
+  about the sentences); the status bar shows the colour key,
   and afterwards the current mode ("Colours: KAV"). "Author Tools: Toggle
   Colours" hides or shows all the colours. Colours are in `mark_scopes`,
   `mood_scopes` and `scale_scopes`.
@@ -139,11 +141,15 @@ None: it is on by default. Optionally, choose where the files go in
 - `"off"`: in memory only, until Sublime quits (the old behaviour).
 
 If your novel is in Git, either commit the `.author-tools.json` files (the
-scores come along to other computers) or add this line to `.gitignore`:
+scores come along to other computers) or add these lines to `.gitignore`:
 
 ```
 *.author-tools.json
+*.author-tools-shapes.json
 ```
+
+The second is the file of [sentence shape](#sentence-length-and-shapes)
+ratings, which works the same way.
 
 ### What happens automatically
 
@@ -176,6 +182,75 @@ Good to know:
 - The file is safe to delete; the scores are then requested again when
   needed. "Author Tools: Clear Cache" forgets all scores and deletes the
   files of the manuscripts opened this session (it asks first).
+
+## Sentence length and shapes
+
+Two colour modes that colour the sentences themselves, as a background like
+a selection. Switch with "Author Tools: Colour Marks By…" (cmd+shift+2 cycles
+through them). Each replaces Jev's margin marks while it is shown.
+
+### Sentence length
+
+Counted locally, so it is instant, free, and covers the whole manuscript.
+
+| Sentence   | Words | Colour |
+|------------|-------|--------|
+| Short      | 1–6   | red    |
+| Medium     | 7–18  | yellow |
+| Long       | 19–39 | green  |
+| Very long  | 40+   | cyan   |
+
+The colours are spread round the colour wheel, so very long is the opposite
+of short. The limits and colours are `length_short_max`, `length_medium_max`,
+`length_long_max` and `length_scopes` in the settings. A published novel has
+short sentences and long ones, not only the ones in between: if the page is
+all one or two colours, that is worth a look.
+
+### Sentence shapes
+
+Jev rates each sentence as one of seven shapes, after John Fox's video
+"9 sentence shapes" (short and long are the length mode above):
+
+| Shape      | What it does                                                 | Colour |
+|------------|--------------------------------------------------------------|--------|
+| Delay      | opening phrases postpone the subject; the payoff comes last  | orange |
+| Reversal   | a premise turned over by the end: "con men are the easiest people to con" | blue |
+| Contrast   | two halves that set opposites against each other            | yellow |
+| Repetition | one meaningful word, three times, on purpose                 | purple |
+| List       | a statement backed up by three specific details             | green  |
+| Building   | clauses chained by repeating a word: "Every letter creates a word. Every word forms…" | pink |
+| Pile-on    | a small word before every item: "of craving, of wanting, of hoping" | cyan |
+
+Most sentences have none of these and stay uncoloured. Repeated *I*, *me*
+and *the* are not repetition; Jev is asked to look for a word that is
+repeated on purpose.
+
+Jev rates one sentence at a time, because it says how a text it is given
+scores, not where in it a pattern sits. So:
+
+- **Shapes are only asked while this mode is showing**, and one request per
+  sentence means a chapter costs many times what its paragraphs do.
+- **Moving to a paragraph** rates its sentences once you rest there
+  (`delay_ms`), a few at a time; the colours appear as the answers arrive.
+  Sentences already rated are not sent again. Sentences shorter than
+  `shapes_min_words` (5) are never sent.
+- **"Author Tools: Scan Paragraph"** (cmd+shift+A), in this mode, sends every
+  sentence of the paragraph, or of each selected paragraph (up to
+  `max_scan_paragraphs`), again. Set `shapes_auto_analyse` to `false` to rate
+  only when you scan.
+- A shape Jev is less than `shapes_min_probability` (0.5) sure of is left
+  uncoloured.
+- Ratings are matched by the sentence's text and the question, saved in
+  `chapter-12.md.author-tools-shapes.json` beside the manuscript (see
+  [Saved scores](#saved-scores) and `save_scores`), pruned when you save, and
+  forgotten by "Author Tools: Clear Cache". A sentence you edit is rated
+  again the next time you move into its paragraph.
+- `shapes_scopes` changes the colours.
+
+Sentences end at a full stop, question mark, exclamation mark or ellipsis
+followed by a capital letter, so `"I know," she said.` stays one sentence,
+and so do "Mr. Smith" and `"Stop!" Mara shouted.` Headings and rules are
+skipped.
 
 ## Word reports
 
@@ -351,8 +426,8 @@ scene says how it turns: "Scene 2 · safety + → − · no crisis". A scene
 with no shift, or with a missing commandment, is worth a second look.
 
 The structure is the last colour mode: cmd+shift+2 cycles KAV, mood,
-tension, showing, thisness, telescoping, then **Structure**, which hides
-Jev's marks while it is shown. Analysing switches to it. cmd+shift+1
+tension, showing, thisness, telescoping, sentence length, sentence shapes,
+then **Structure**, which hides Jev's marks while it is shown. Analysing switches to it. cmd+shift+1
 (Toggle Colours) hides it along with the rest.
 
 - Hover over the gutter for what that paragraph does in its scene and why

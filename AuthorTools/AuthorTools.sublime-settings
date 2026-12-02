@@ -203,10 +203,13 @@
 
     // What the mark colours (and the paragraph's tint in the minimap) show:
     // "senses" (the dominant sense), "mood", "tension", "showing",
-    // "thisness", "telescoping" or "structure" (the scene structure, see
-    // SCENE STRUCTURE below, instead of Jev's marks). Switch with "Author
-    // Tools: Colour Marks By…"; no new requests are needed. The ▲/▼ shapes
-    // show telescoping in every mode but "structure".
+    // "thisness", "telescoping", "length" or "shapes" (each sentence
+    // coloured by its length or shape, see SENTENCE LENGTH AND SHAPES
+    // below), or "structure" (the scene structure, see SCENE STRUCTURE
+    // below). Those three take the place of Jev's marks. Switch with "Author
+    // Tools: Colour Marks By…"; no new requests are needed, except that
+    // "shapes" asks Jev about the sentences. The ▲/▼ shapes show
+    // telescoping in every mode but "length", "shapes" and "structure".
     //
     // To cycle through the modes with a key, add this to your key bindings:
     //     { "keys": ["ctrl+alt+m"], "command": "author_tools_colour_marks_by",
@@ -257,6 +260,76 @@
         "region.orangish",
         "region.redish"
     ],
+
+
+    // -------------------------------------------------------------------------
+    // SENTENCE LENGTH AND SHAPES
+    // -------------------------------------------------------------------------
+
+    // Two colour modes ("Colour Marks By…", cmd+shift+2) that colour each
+    // sentence of the manuscript, as a background like a selection. How
+    // strong the colours are depends on your colour scheme.
+    //
+    // SENTENCE LENGTH counts words, so it is instant, free and covers the
+    // whole manuscript. A sentence is short up to length_short_max words,
+    // medium up to length_medium_max, long up to length_long_max, and
+    // very long beyond that. Colours spread round the colour wheel, so that
+    // very long is the opposite of short.
+    "length_short_max": 6,
+    "length_medium_max": 18,
+    "length_long_max": 39,
+    "length_scopes": {
+        "short": "region.redish",
+        "medium": "region.yellowish",
+        "long": "region.greenish",
+        "very_long": "region.cyanish"
+    },
+
+    // SENTENCE SHAPES asks Jev what shape each sentence has, one sentence
+    // at a time (the Decisions API rates the text it is given and can't say
+    // where in a paragraph a pattern is). After John Fox's nine sentence
+    // shapes; short and long are in the length mode above:
+    //
+    //     delay        several opening phrases postpone the subject; the
+    //                  payoff comes last
+    //     reversal     a premise that is turned over by the end
+    //     contrast     two halves that set opposites against each other
+    //     repetition   one meaningful word repeated three times, on purpose
+    //     list         a statement backed up by three specific details
+    //     building     clauses chained by repeating a word, "Every letter
+    //                  creates a word. Every word forms…"
+    //     pile-on      a small word repeated before each item: "of craving,
+    //                  of wanting, of hoping"
+    //
+    // Most sentences have no shape and are left uncoloured. Shapes are only
+    // asked while this mode is showing. Moving to a paragraph rates its
+    // sentences once you rest there (delay_ms); sentences rated before are
+    // not sent again. "Scan Paragraph" (cmd+shift+A) in this mode sends
+    // every sentence of the paragraph, or of each selected paragraph (up to
+    // max_scan_paragraphs), again. That is one request per sentence, so a
+    // chapter costs many times what its paragraphs do: set
+    // shapes_auto_analyse to false to rate only when you scan.
+    //
+    // Ratings are saved beside the manuscript in their own file
+    // (save_scores), and belong to the model and question that made them.
+    "shapes_auto_analyse": true,
+
+    // Sentences with fewer words than this are not sent: no shape fits them.
+    "shapes_min_words": 5,
+
+    // A shape the model is less sure of than this (0 to 1) is not coloured.
+    "shapes_min_probability": 0.5,
+
+    // One hue each, as far apart as possible. Red is left free.
+    "shapes_scopes": {
+        "delay": "region.orangish",
+        "reversal": "region.bluish",
+        "contrast": "region.yellowish",
+        "repetition": "region.purplish",
+        "list": "region.greenish",
+        "building": "region.pinkish",
+        "pile_on": "region.cyanish"
+    },
 
 
     // -------------------------------------------------------------------------
